@@ -53,7 +53,65 @@ class RivenGeo_Plugin implements Typecho_Plugin_Interface
         riven_geo_helper()::addRoute(self::ROUTE_LLMS, '/llms.txt', 'RivenGeo_Action', 'llmsTxt', 'do');
         riven_geo_helper()::addRoute(self::ROUTE_LLMS_FULL, '/llms-full.txt', 'RivenGeo_Action', 'llmsFullTxt', 'do');
         riven_geo_helper()::addAction('rivengeo', 'RivenGeo_Action');
+
+        /**
+         * 写入默认配置。
+         *
+         * Typecho 1.3 的 Options::plugin() 在配置项缺失时直接抛 500 异常
+         * （1.2 是返回空），而后台插件配置页直接调用它且不做兜底，
+         * 于是「启用后从未保存过设置」会导致配置页 500。
+         * 此外 1.3 停用插件时会删除 plugin:<name> 配置行，
+         * 所以每次启用都必须重新写入默认值。
+         */
+        self::seedConfig();
+
         return _t('RivenGeo 已启用：%s', self::feedUrl());
+    }
+
+    /**
+     * 写入插件默认配置（已存在则不覆盖用户已保存的值）。
+     * @return bool 是否写入成功
+     */
+    public static function seedConfig()
+    {
+        $defaults = self::defaultConfig();
+
+        try {
+            /** 已配置过则保留用户设置，不覆盖 */
+            $existing = riven_geo_helper()::options()->plugin('RivenGeo');
+            if ($existing) {
+                return false;
+            }
+        } catch (\Exception $e) {
+            /** 配置不存在，继续写入默认值 */
+        } catch (\Throwable $e) {
+            /** 兼容 PHP 7 的 Throwable */
+        }
+
+        try {
+            riven_geo_helper()::setOption('plugin:RivenGeo', $defaults);
+            return true;
+        } catch (\Exception $e) {
+            return false;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * 默认配置值（与 config() 表单的默认值一致）。
+     * @return array
+     */
+    public static function defaultConfig()
+    {
+        return array(
+            'features'        => array('feed', 'llms', 'jsonld'),
+            'summaryLength'   => '300',
+            'feedLimit'       => '50',
+            'cacheTtl'        => '3600',
+            'excludePassword' => '1',
+            'crawlerLog'      => '1',
+        );
     }
 
     /** 停用：移除路由并清缓存 */
@@ -180,8 +238,14 @@ class RivenGeo_Plugin implements Typecho_Plugin_Interface
         static $plugin = false;
         if ($plugin === false) {
             try {
+                /**
+                 * Typecho 1.3 的 Options::plugin() 在配置缺失时抛异常，
+                 * 1.2 则返回空。这里统一按「取不到即用默认值」处理。
+                 */
                 $plugin = riven_geo_helper()::options()->plugin('RivenGeo');
             } catch (\Exception $e) {
+                $plugin = null;
+            } catch (\Throwable $e) {
                 $plugin = null;
             }
         }
@@ -192,6 +256,7 @@ class RivenGeo_Plugin implements Typecho_Plugin_Interface
                     return $val;
                 }
             } catch (\Exception $e) {
+            } catch (\Throwable $e) {
             }
         }
         return $default;
