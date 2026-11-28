@@ -1,0 +1,20 @@
+# 缓存与运行时产物
+cache/
+*.log
+*.log.*
+!README.md
+
+# 本地配置与密钥
+rivenSetting.json
+.env
+*.key
+*.pem
+id_ed25519*
+id_rsa*
+
+# 编辑器与系统
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
